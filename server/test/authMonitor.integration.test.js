@@ -8,6 +8,7 @@ import test from 'node:test';
 import { createApp } from '../src/app.js';
 import { authenticate } from '../src/middleware/authenticate.js';
 import { HealthCheck } from '../src/models/HealthCheck.js';
+import { Incident } from '../src/models/Incident.js';
 import { Monitor } from '../src/models/Monitor.js';
 import { User } from '../src/models/User.js';
 import { loginSchema, registerSchema } from '../src/validators/authValidator.js';
@@ -286,6 +287,22 @@ test('authentication and owner-scoped monitor CRUD integration', {
     assert.equal(historyResponse.status, 200);
     assert.equal((await historyResponse.json()).healthChecks[0]._id, historyRecord.id);
     assert.equal((await request(`/api/monitors/${free.id}/checks`, { headers: otherAuth })).status, 404);
+
+    const incident = await Incident.create({
+      monitorId: free.id,
+      userId: firstAccount.user.id,
+      title: 'Monitor is unavailable',
+      status: 'OPEN',
+      failureCategory: 'timeout',
+      failureReason: 'The target request timed out.',
+      openedAt: new Date(),
+    });
+    const incidentList = await request('/api/incidents?status=OPEN&page=1&limit=10', { headers: auth });
+    assert.equal(incidentList.status, 200);
+    assert.equal((await incidentList.json()).incidents[0]._id, incident.id);
+    assert.equal((await request(`/api/incidents/${incident.id}`, { headers: otherAuth })).status, 404);
+    assert.equal((await request(`/api/monitors/${free.id}/incidents`, { headers: auth })).status, 200);
+    assert.equal((await request('/api/incidents?status=INVALID', { headers: auth })).status, 400);
     const intervalOverrideResponse = await request('/api/monitors', {
       method: 'POST',
       ...jsonRequestOptions({ name: 'not allowed', url: 'http://93.184.216.34', type: 'website', provider: 'other', tier: 'free', intervalSeconds: 1 }, auth),
@@ -314,6 +331,7 @@ test('authentication and owner-scoped monitor CRUD integration', {
   } finally {
     if (createdUserIds.length) {
       await HealthCheck.deleteMany({ userId: { $in: createdUserIds } });
+      await Incident.deleteMany({ userId: { $in: createdUserIds } });
       await Monitor.deleteMany({ userId: { $in: createdUserIds } });
       await User.deleteMany({ _id: { $in: createdUserIds } });
     }

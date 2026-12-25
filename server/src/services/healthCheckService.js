@@ -4,7 +4,9 @@ import https from 'node:https';
 import { isIP } from 'node:net';
 import mongoose from 'mongoose';
 import { HealthCheck } from '../models/HealthCheck.js';
+import { Incident } from '../models/Incident.js';
 import { Monitor } from '../models/Monitor.js';
+import { evaluateIncidentLifecycle } from './incidentService.js';
 import { resolveSafeMonitorTarget } from '../utils/urlSafety.js';
 
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -189,6 +191,7 @@ export async function executeHealthCheck(monitor, {
 export async function persistHealthCheckResult(monitor, result, {
   MonitorModel = Monitor,
   HealthCheckModel = HealthCheck,
+  IncidentModel = Incident,
   startSession = () => mongoose.startSession(),
   retentionDays = DEFAULT_RETENTION_DAYS,
 } = {}) {
@@ -234,6 +237,15 @@ export async function persistHealthCheckResult(monitor, result, {
         updates.successCount = result.outcome === 'success' ? (current.successCount ?? 0) + 1 : 0;
         updates.nextCheckAt = new Date(result.checkedAt.getTime() + current.policy.intervalSeconds * 1000);
       }
+
+      await evaluateIncidentLifecycle({
+        monitor: current,
+        result,
+        failureCount: updates.failureCount ?? current.failureCount ?? 0,
+        successCount: updates.successCount ?? current.successCount ?? 0,
+        IncidentModel,
+        session,
+      });
 
       const updateResult = await MonitorModel.updateOne(
         { _id: monitorId, checkLeaseToken: leaseToken },

@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { HealthCheck } from '../models/HealthCheck.js';
+import { Incident } from '../models/Incident.js';
 import { Monitor } from '../models/Monitor.js';
 import { getMonitoringPolicy } from './monitoringPolicy.js';
 import { validateMonitorUrl } from '../utils/urlSafety.js';
@@ -68,6 +69,7 @@ export async function deleteMonitor(userId, monitorId) {
       const monitor = await Monitor.findOneAndDelete({ _id: monitorId, userId }, { session });
       if (!monitor) return;
       await HealthCheck.deleteMany({ monitorId, userId }, { session });
+      await Incident.deleteMany({ monitorId, userId }, { session });
       deleted = true;
     });
   } finally {
