@@ -15,6 +15,18 @@ npm run dev
 
 Set `JWT_SECRET` to a private random value of at least 32 characters and `MONGODB_URI` to your MongoDB database in `server/.env`. The API listens on port `5000` by default. Request `http://localhost:5000/api/health`; the response reports whether MongoDB is connected. Do not commit `.env` files or credentials.
 
+## Frontend setup
+
+The Vite client lives in `client/` and uses the same API origin by default. Set `VITE_API_URL` only when the API is hosted separately.
+
+```powershell
+cd client
+npm install
+npm run dev
+```
+
+The public landing page is available at `/`; authenticated pages are under `/app`. The client stores only the JWT returned by the existing auth API in browser local storage and clears it on an unauthorized response.
+
 To check JavaScript syntax from `server/`, run:
 
 ```powershell
@@ -43,6 +55,12 @@ After the HTTP request completes, a short MongoDB transaction verifies the lease
 
 The scheduler starts only when `MONGODB_URI` is configured and connected. Use an always-running backend process for timely checks; sleeping or restarting free hosts delay monitoring. MongoDB transactions require a replica set or sharded deployment, as provided by MongoDB Atlas. The health-check tests mock outbound HTTP, so test execution does not contact arbitrary public websites.
 
+## Incident management
+
+An incident represents a sustained monitor outage. PulseOps opens one after two consecutive `DOWN` checks, keeps the same incident open during further failures, and resolves it after two consecutive successful checks. `DEGRADED` is successful for incident purposes; `UNKNOWN` and `PAUSED` do not advance either streak. A later outage can create a new incident after the previous one is resolved. Incident records contain only safe categories and summaries, never credentials, headers, or response bodies.
+
+Authenticated incident endpoints are `GET /api/incidents?status=OPEN|RESOLVED&monitorId=<id>&page=1&limit=25`, `GET /api/incidents/:id`, and `GET /api/monitors/:id/incidents`. All queries are owner-scoped and paginated. Deleting a monitor removes its health checks and incidents in the same short transaction.
+
 ## Repository layout
 
 - `client/` — reserved for the React/Vite frontend in a later phase.
@@ -53,4 +71,4 @@ The scheduler starts only when `MONGODB_URI` is configured and connected. Use an
 
 ## Current milestone
 
-Phase 1 provides the Express foundation and health route. Phase 2 adds authentication, owner-scoped monitor CRUD, provider/tier policy snapshots, and URL validation. Phase 3 adds the monitoring scheduler, pinned GET health checks, persisted check history, and the owner-scoped history endpoint. Incident management, the frontend, rate limiting, API credentials encryption, and advanced response validation remain deferred.
+Phase 1 provides the Express foundation and health route. Phase 2 adds authentication, owner-scoped monitor CRUD, provider/tier policy snapshots, and URL validation. Phase 3 adds the monitoring scheduler, pinned GET health checks, persisted check history, and the owner-scoped history endpoint. Phase 4 adds automatic incident lifecycle tracking and owner-scoped incident APIs. The frontend, rate limiting, API credentials encryption, and advanced response validation remain deferred.
