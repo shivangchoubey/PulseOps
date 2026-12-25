@@ -1,84 +1,260 @@
 # PulseOps
 
-PulseOps is a deployment-aware infrastructure health and incident monitoring platform. It is a modular monolith with a React/Vite client and an Express/MongoDB server.
+**Deployment-aware infrastructure health monitoring and incident management platform.**
 
-## Backend setup
+PulseOps helps developers monitor deployed applications, track health-check history, and automatically identify and resolve incidents based on consecutive health-check failures and recoveries.
 
-Requirements: Node.js 20.19 or newer, npm, and MongoDB for authentication and monitor APIs.
+## Live Demo
 
-```powershell
+- **Frontend:** https://pulseops-monitoring-five.vercel.app
+- **Backend API:** https://pulseops-w31l.onrender.com
+- **Health Check:** https://pulseops-w31l.onrender.com/api/health
+- **GitHub Repository:** https://github.com/shivangchoubey/PulseOps
+- **Screenshots & Demo Video:** [Add Google Drive link]
+
+## Features
+
+- User registration and login with JWT authentication.
+- Create, view, update, pause, resume, and delete monitors.
+- Monitor deployed applications through HTTP health checks.
+- Provider and hosting-tier-based monitoring policies.
+- Automatic monitoring scheduler and persistent health-check history.
+- Response-time tracking and visualization.
+- Automatic incident creation after consecutive failures.
+- Automatic incident resolution after consecutive successful checks.
+- Owner-scoped monitor and incident data.
+- Input validation, centralized error handling, and security middleware.
+- Responsive React dashboard with periodic data refresh.
+
+## Tech Stack
+
+| Layer | Technologies |
+|---|---|
+| Frontend | React, Vite, Tailwind CSS, Recharts |
+| Backend | Node.js, Express.js |
+| Database | MongoDB Atlas, Mongoose |
+| Authentication | JWT, bcryptjs |
+| Validation | Zod |
+| Monitoring | Axios, node-cron |
+| Deployment | Vercel, Render |
+| Development | Git, GitHub, Code0 |
+
+## Architecture
+
+PulseOps follows a modular monolith architecture.
+
+- **Client:** React application responsible for authentication, dashboard views, monitor management, and incident visualization.
+- **API:** Express REST API handles authentication, validation, monitor operations, and incident management.
+- **Database:** MongoDB stores users, monitors, health-check records, and incidents.
+- **Monitoring scheduler:** Periodically checks active monitors and persists their results.
+- **Incident engine:** Tracks consecutive failures and recoveries to manage incident states.
+
+## Repository Structure
+
+```text
+PulseOps/
+├── client/
+│   ├── src/
+│   │   ├── hooks/
+│   │   ├── pages/
+│   │   ├── api.js
+│   │   ├── main.jsx
+│   │   └── styles.css
+│   ├── index.html
+│   ├── package.json
+│   └── vite.config.js
+├── server/
+│   ├── src/
+│   │   ├── config/
+│   │   ├── middleware/
+│   │   ├── jobs/
+│   │   ├── models/
+│   │   ├── routes/
+│   │   ├── services/
+│   │   ├── app.js
+│   │   └── server.js
+│   ├── tests/
+│   └── package.json
+├── docs/
+│   └── architecture.md
+└── README.md
+```
+
+## Local Setup
+
+### Prerequisites
+
+- Node.js 20.19 or newer
+- npm
+- MongoDB database
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/shivangchoubey/PulseOps.git
+cd PulseOps
+```
+
+### 2. Configure the backend
+
+```bash
 cd server
-Copy-Item .env.example .env
 npm install
+```
+
+Create a `.env` file using `.env.example` and configure:
+
+```env
+NODE_ENV=development
+PORT=5000
+MONGODB_URI=your_mongodb_connection_string
+JWT_SECRET=your_secret_of_at_least_32_characters
+CORS_ORIGIN=http://localhost:5173
+HEALTH_CHECK_RETENTION_DAYS=30
+```
+
+Start the backend:
+
+```bash
 npm run dev
 ```
 
-Set `JWT_SECRET` to a private random value of at least 32 characters and `MONGODB_URI` to your MongoDB database in `server/.env`. The API listens on port `5000` by default. Request `http://localhost:5000/api/health`; the response reports whether MongoDB is connected. Do not commit `.env` files or credentials.
+Backend health endpoint:
 
-## Frontend setup
+```text
+http://localhost:5000/api/health
+```
 
-The Vite client lives in `client/` and uses the same API origin by default. Set `VITE_API_URL` only when the API is hosted separately.
+### 3. Configure the frontend
 
-```powershell
+Open another terminal:
+
+```bash
 cd client
 npm install
+```
+
+Create a `.env` file:
+
+```env
+VITE_API_URL=http://localhost:5000/api
+```
+
+Start the frontend:
+
+```bash
 npm run dev
 ```
 
-The public landing page is available at `/`; authenticated pages are under `/app`. The client stores only the JWT returned by the existing auth API in browser local storage and clears it on an unauthorized response.
+Open `http://localhost:5173`.
 
-To check JavaScript syntax from `server/`, run:
+**Security:** Never commit `.env` files, database credentials, or JWT secrets.
 
-```powershell
-npm run check
-npm test
+## API Overview
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/auth/register` | Register a user |
+| POST | `/api/auth/login` | Authenticate a user |
+| GET | `/api/auth/me` | Get authenticated user |
+| GET | `/api/monitors` | List monitors |
+| POST | `/api/monitors` | Create monitor |
+| GET | `/api/monitors/:id` | Get monitor details |
+| PATCH | `/api/monitors/:id` | Update monitor |
+| DELETE | `/api/monitors/:id` | Delete monitor |
+| POST | `/api/monitors/:id/pause` | Pause monitor |
+| POST | `/api/monitors/:id/resume` | Resume monitor |
+| GET | `/api/monitors/:id/checks` | Get health-check history |
+| GET | `/api/incidents` | List incidents |
+| GET | `/api/incidents/:id` | Get incident details |
+
+## Monitoring and Incident Lifecycle
+
+- The scheduler runs periodically and processes active monitors that are due for checking.
+- Free-tier monitors use a 300-second interval; paid-tier monitors use a 60-second interval.
+- Health-check results and response times are stored in MongoDB.
+- Two consecutive `DOWN` checks open an incident.
+- Further failures keep the same incident open.
+- Two consecutive successful checks resolve the incident.
+- `DEGRADED` checks count as successful for incident resolution.
+- Health-check history is retained for 30 days by default.
+
+The monitoring scheduler runs within the backend process. A sleeping or restarting hosting instance can delay checks. MongoDB transactions require a replica set or sharded deployment.
+
+## Testing
+
+The following test results were obtained during development:
+
+| Test | Result |
+|---|---|
+| `npm run check` | Passed |
+| `npm test` | 32 passed, 1 skipped |
+| `npm run test:integration` | 9 passed |
+| Frontend `npm run build` | Passed |
+| `git diff --check` | Passed |
+
+Integration tests use a separate test database configured through `MONGODB_TEST_URI`.
+
+## Deployment
+
+PulseOps is deployed using:
+
+- **Frontend:** Vercel
+- **Backend:** Render
+- **Database:** MongoDB Atlas
+
+Important deployment environment variables:
+
+**Vercel**
+
+```env
+VITE_API_URL=https://pulseops-w31l.onrender.com/api
 ```
 
-Integration tests use a dedicated database named `pulseops_test`. Set `MONGODB_TEST_URI` to that isolated database and run `npm run test:integration`. Integration tests do not run against `MONGODB_URI` and clean up only the uniquely created test users and monitors.
+**Render**
 
-## Phase 2 API
+```env
+NODE_ENV=production
+MONGODB_URI=your_mongodb_connection_string
+JWT_SECRET=your_secure_secret
+CORS_ORIGIN=https://pulseops-monitoring-five.vercel.app
+HEALTH_CHECK_RETENTION_DAYS=30
+```
 
-- `POST /api/auth/register` — create an account and return a bearer token.
-- `POST /api/auth/login` — authenticate and return a bearer token.
-- `GET /api/auth/me` — return the authenticated user's public profile.
-- `GET /api/monitors` and `POST /api/monitors` — list or create owned monitors.
-- `GET /api/monitors/:id` and `PATCH /api/monitors/:id` — inspect or edit an owned monitor.
-- `DELETE /api/monitors/:id`, `POST /api/monitors/:id/pause`, and `POST /api/monitors/:id/resume` — manage an owned monitor.
+The backend should run as a continuously available service for timely monitoring. The current free hosting plan may sleep during inactivity.
 
-Monitor creation takes provider (`render`, `vercel`, `railway`, `other`) and tier (`free`, `paid`). The server saves a policy snapshot: 300 seconds for free and 60 seconds for paid, with a 10-second timeout setting. `intervalSeconds` is not accepted from clients. API and website monitors use GET checks.
+## AI-Assisted Development — Code0
 
-## Monitoring engine
+Code0, the VS Code AI coding assistant, was used during development to support implementation, debugging, testing, and code review.
 
-The backend process runs a scheduler every five seconds. It atomically leases active due monitors, with a bounded concurrency of five. Each health check re-resolves and validates its target immediately before the request, pins the HTTP or HTTPS agent lookup to those validated addresses, keeps the original hostname for the Host header and TLS SNI, disables Axios proxy discovery and redirects, and applies the saved timeout (capped at 10 seconds) and a 64 KiB response limit. The tier cadence remains 300 seconds for free and 60 seconds for paid. Expected HTTP statuses count as successful; responses at or above the policy's configurable 3-second threshold are DEGRADED but remain successful.
+Document the following activities with the actual prompts/tasks used and the outcomes independently verified:
 
-After the HTTP request completes, a short MongoDB transaction verifies the lease token, records the result, updates the monitor and clears the lease. History is available at `GET /api/monitors/:id/checks?limit=25&before=<ISO timestamp>` and remains owner-scoped. Checks expire after 30 days by default; MongoDB TTL deletion is eventual. Set `HEALTH_CHECK_RETENTION_DAYS` to an integer from 1 to 365 to adjust it. Monitor deletion also removes its stored checks in a short transaction.
+1. **[Code0 activity 1]** — Describe the implementation task and what was independently tested.
+2. **[Code0 activity 2]** — Describe the debugging or issue-resolution task and its verified result.
+3. **[Code0 activity 3]** — Describe the testing or validation task and its result.
+4. **[Optional activity 4]** — Add another genuine Code0 contribution.
+5. **[Optional activity 5]** — Add another genuine Code0 contribution.
 
-The scheduler starts only when `MONGODB_URI` is configured and connected. Use an always-running backend process for timely checks; sleeping or restarting free hosts delay monitoring. MongoDB transactions require a replica set or sharded deployment, as provided by MongoDB Atlas. The health-check tests mock outbound HTTP, so test execution does not contact arbitrary public websites.
+AI-generated suggestions were reviewed and tested before being accepted into the application.
 
-## Incident management
+## Current Limitations
 
-An incident represents a sustained monitor outage. PulseOps opens one after two consecutive `DOWN` checks, keeps the same incident open during further failures, and resolves it after two consecutive successful checks. `DEGRADED` is successful for incident purposes; `UNKNOWN` and `PAUSED` do not advance either streak. A later outage can create a new incident after the previous one is resolved. Incident records contain only safe categories and summaries, never credentials, headers, or response bodies.
+- The monitoring scheduler is process-local and requires an available backend instance.
+- Free hosting may introduce delays when the service sleeps.
+- Notifications and advanced response validation are not currently implemented.
+- The current application is designed as a demonstration project, not a fully distributed monitoring service.
 
-Authenticated incident endpoints are `GET /api/incidents?status=OPEN|RESOLVED&monitorId=<id>&page=1&limit=25`, `GET /api/incidents/:id`, and `GET /api/monitors/:id/incidents`. All queries are owner-scoped and paginated. Deleting a monitor removes its health checks and incidents in the same short transaction.
+## Screenshots
 
-## Repository layout
+See the [PulseOps screenshots and demonstration folder](ADD_GOOGLE_DRIVE_LINK_HERE).
 
-- `client/` — reserved for the React/Vite frontend in a later phase.
-- `server/src/config/` — environment and database configuration.
-- `server/src/middleware/` — shared Express middleware, including error handling.
-- `server/src/` — application and process entry points.
-- `docs/architecture.md` — approved architecture, lifecycle, and security scope.
+## Author
 
-## Current milestone
+**Shivang Choubey**
 
-Phase 1 provides the Express foundation and health route. Phase 2 adds authentication, owner-scoped monitor CRUD, provider/tier policy snapshots, and URL validation. Phase 3 adds the monitoring scheduler, pinned GET health checks, persisted check history, and the owner-scoped history endpoint. Phase 4 adds automatic incident lifecycle tracking and owner-scoped incident APIs. Phase 5 adds the React/Vite landing page, authenticated dashboard, monitor and incident views, Recharts response-time visualization, and five-second frontend polling. Rate limiting, API credentials, notifications and advanced response validation remain future enhancements.
+- GitHub: https://github.com/shivangchoubey/
+- LinkedIn: https://www.linkedin.com/in/shivangchoubey01
 
-## Deployment guide
+---
 
-For a demonstration deployment, host the backend on an always-running Render web service and the client on Vercel. Use MongoDB Atlas for the database. Render should use `server` as its root directory and run the backend start command, while Vercel should use `client` as the root directory and run `npm run build`. Set Vercel `VITE_API_URL` to the deployed backend origin plus `/api`, and set backend `CORS_ORIGIN` to the exact Vercel origin.
-
-The scheduler is process-local. Run one continuously running backend instance for the demonstration; multiple backend instances require a deliberate scheduler ownership strategy before production scale-out.
-
-## AI-assisted development
-
-PulseOps was developed with AI assistance for incremental implementation, code inspection, test execution, security review and documentation. Reported test results are tied to commands actually run; environment-limited integration checks are called out rather than represented as passing.
+*Built as a practical MERN stack application demonstrating authentication, infrastructure monitoring, health-check persistence, and automated incident management.*
