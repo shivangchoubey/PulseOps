@@ -2,6 +2,8 @@ import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import { getDatabaseStatus } from './config/database.js';
+import { authRoutes } from './routes/authRoutes.js';
+import { monitorRoutes } from './routes/monitorRoutes.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
 export function createApp(config) {
@@ -20,6 +22,9 @@ export function createApp(config) {
       timestamp: new Date().toISOString(),
     });
   });
+
+  app.use('/api/auth', authRoutes(config));
+  app.use('/api/monitors', monitorRoutes(config));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

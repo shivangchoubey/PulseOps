@@ -4,7 +4,7 @@ PulseOps is a deployment-aware infrastructure health and incident monitoring pla
 
 ## Backend setup
 
-Requirements: Node.js 20.19 or newer and npm. MongoDB is optional for the Phase 1 health route. A valid MongoDB connection string is required to verify database connectivity.
+Requirements: Node.js 20.19 or newer, npm, and MongoDB for authentication and monitor APIs.
 
 ```powershell
 cd server
@@ -13,13 +13,27 @@ npm install
 npm run dev
 ```
 
-The API listens on port `5000` by default. Request `http://localhost:5000/api/health`; the response reports whether MongoDB is connected, disconnected, or not configured. Set `MONGODB_URI` in `server/.env` to connect to MongoDB. Do not commit `.env` files or credentials.
+Set `JWT_SECRET` to a private random value of at least 32 characters and `MONGODB_URI` to your MongoDB database in `server/.env`. The API listens on port `5000` by default. Request `http://localhost:5000/api/health`; the response reports whether MongoDB is connected. Do not commit `.env` files or credentials.
 
 To check JavaScript syntax from `server/`, run:
 
 ```powershell
 npm run check
+npm test
 ```
+
+Integration tests use a dedicated database named `pulseops_test`. Set `MONGODB_TEST_URI` to that isolated database and run `npm run test:integration`. Integration tests do not run against `MONGODB_URI` and clean up only the uniquely created test users and monitors.
+
+## Phase 2 API
+
+- `POST /api/auth/register` — create an account and return a bearer token.
+- `POST /api/auth/login` — authenticate and return a bearer token.
+- `GET /api/auth/me` — return the authenticated user's public profile.
+- `GET /api/monitors` and `POST /api/monitors` — list or create owned monitors.
+- `GET /api/monitors/:id` and `PATCH /api/monitors/:id` — inspect or edit an owned monitor.
+- `DELETE /api/monitors/:id`, `POST /api/monitors/:id/pause`, and `POST /api/monitors/:id/resume` — manage an owned monitor.
+
+Monitor creation takes provider (`render`, `vercel`, `railway`, `other`) and tier (`free`, `paid`). The server saves a policy snapshot: 300 seconds for free and 60 seconds for paid, with a 10-second timeout setting. `intervalSeconds` is not accepted from clients. API and website monitors currently use GET only; no HTTP checks run yet.
 
 ## Repository layout
 
@@ -31,4 +45,4 @@ npm run check
 
 ## Current milestone
 
-Phase 1 implements the Express foundation, Zod-validated environment configuration, optional MongoDB startup connection, Helmet/CORS setup, and the health route. Authentication, monitor CRUD, scheduled checks, incident management, and the frontend are deferred to later phases.
+Phase 1 provides the Express foundation and health route. Phase 2 adds authentication, owner-scoped monitor CRUD, provider/tier policy snapshots, and URL validation. The scheduler, actual target checks, incidents, frontend, rate limiting, credentials encryption, and advanced response validation remain deferred.

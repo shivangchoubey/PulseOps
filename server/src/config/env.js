@@ -8,6 +8,7 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(5000),
   CORS_ORIGIN: z.string().url().default('http://localhost:5173'),
   MONGODB_URI: z.string().trim().min(1).optional(),
+  JWT_SECRET: z.string().min(32),
 });
 
 export function loadEnv(source = process.env) {

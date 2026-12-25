@@ -25,11 +25,11 @@ docs/
   architecture.md
 ```
 
-The Phase 1 backend configures Express with Helmet, CORS, and a bounded JSON parser; validates environment settings with Zod; optionally connects to MongoDB with Mongoose; serves `GET /api/health`; and handles errors centrally. No business feature modules are implemented yet.
+The backend configures Express with Helmet, CORS, and a bounded JSON parser; validates environment settings with Zod; connects to MongoDB with Mongoose when configured; serves `GET /api/health`; and handles errors centrally. Phase 2 adds the User and Monitor models, JWT authentication, owner-scoped CRUD, a policy service, and URL validation. The scheduler and actual target checks remain future work.
 
 ## Planned data model
 
-The four primary Mongoose models will be:
+The four primary Mongoose models are planned as follows:
 
 - **User** — normalized unique email, bcrypt password hash, and timestamps. Password hashes are never serialized.
 - **Monitor** — owner `userId`, name, URL, website/API type, provider, tier, GET method for the initial release, expected status codes, computed policy snapshot, active/current state, consecutive result counters, last-check data, next due time, and lease expiry. Index owner plus creation time and active plus next-check time.
@@ -40,7 +40,7 @@ References link checks and incidents to their monitor and owner. Every user-faci
 
 ## Deployment-aware monitoring policy
 
-`MonitoringPolicyService` will be the sole place that derives policy. The initial defaults are **300 seconds for free tiers** and **60 seconds for paid tiers**. Monitor creation and provider/tier changes ask the backend policy service to resolve settings; clients never choose the interval. Store the result as a policy snapshot on each monitor.
+`MonitoringPolicyService` is the sole place that derives policy. The current defaults are **300 seconds for free tiers** and **60 seconds for paid tiers**. Monitor creation and provider/tier changes ask the backend policy service to resolve settings; clients never choose the interval. Store the result as a policy snapshot on each monitor. It includes interval, timeout, and policy version. Provider override maps are reserved for future differentiation; all current providers share tier defaults.
 
 Keep provider-specific overrides possible, even if Render, Vercel, Railway, and Other initially share the tier defaults. Future policy values can include request timeout, bounded retry count, and a policy version. A five-minute cadence does not guarantee a free hosting service remains warm or avoids cold starts; providers have different sleep and resource behavior.
 
@@ -54,7 +54,7 @@ The scheduler coordinates due work, `HealthCheckService` records each check, and
 
 ## Security and reliability requirements
 
-The following controls are required for later monitoring/authentication phases:
+The following controls are required across the project:
 
 - **SSRF:** permit only HTTP/HTTPS; reject localhost, private, loopback, link-local, multicast, and cloud metadata destinations; resolve DNS and validate all returned addresses before connecting; disable redirects or validate every redirect target. Address pinning is needed to mitigate DNS rebinding.
 - **Authentication and ownership:** hash passwords with bcrypt, validate JWT signature and expiry, and enforce owner-scoped queries for monitors, checks, and incidents.
@@ -64,13 +64,18 @@ The following controls are required for later monitoring/authentication phases:
 - **Data retention:** define and apply a check-history retention period and report its effect on uptime analytics.
 - **Hosting:** the scheduler requires an always-running backend process. Free hosts may sleep or restart and cause checks to be delayed; a continuously running small instance is the practical demo option.
 
-### Implemented in Phase 1
+### Implemented by the end of Phase 2
 
 - Helmet security headers and a configured CORS origin.
-- Zod validation for `NODE_ENV`, `PORT`, `CORS_ORIGIN`, and optional `MONGODB_URI`.
+- Zod validation for `NODE_ENV`, `PORT`, `CORS_ORIGIN`, optional `MONGODB_URI`, and required `JWT_SECRET` (at least 32 characters).
 - A generic centralized error response and logs limited to request method, path, and status (no body, headers, or raw error).
 - A 100 KB JSON request-body limit.
+- bcryptjs password hashing with 12 rounds and an enforced 72-byte password limit; hashes are excluded from normal model selection and public responses.
+- JWT bearer authentication with HS256 verification and a one-day expiry; protected operations scope records by authenticated user ID.
+- Zod request validation, duplicate-email conflict handling, and generic invalid-credential errors.
+- URL input checks for HTTP/HTTPS, no URL credentials, local names, private/loopback/link-local/reserved IPs and common cloud metadata targets. DNS results are checked and a mixed public/private answer is rejected.
+- Provider/tier policy snapshot generation; API clients cannot set monitoring intervals.
 
-### Planned, not implemented in Phase 1
+### Still planned or limited after Phase 2
 
-SSRF/DNS/redirect controls, JWT authentication, bcrypt, owner authorization, API-credential encryption, request-level Zod schemas, rate limiting, monitor leases, bounded monitoring retries/timeouts, check retention cleanup, monitor/incident models, the scheduler, and the monitoring/incident services. The Phase 1 server does not yet perform health checks against user targets.
+Authentication rate limiting, general API rate limiting, API credential encryption (credentials are not collected in Phase 2), atomic scheduler leases, bounded request retries, redirect target validation, address pinning against DNS rebinding, monitoring-data retention cleanup, HealthCheck and Incident models, the scheduler, HTTP health-check execution, incident lifecycle, analytics, and the frontend are not implemented yet. URL DNS checks happen on monitor create/update only; because no check executor exists, runtime DNS pinning and redirect enforcement must be added before making outbound requests. The server does not yet perform health checks against user targets.
