@@ -79,6 +79,52 @@ For a demonstration deployment, host the backend on an always-running Render web
 
 The scheduler is process-local. Run one continuously running backend instance for the demonstration; multiple backend instances require a deliberate scheduler ownership strategy before production scale-out.
 
-## AI-assisted development
+## AI-Assisted Development — Code0
 
-PulseOps was developed with AI assistance for incremental implementation, code inspection, test execution, security review and documentation. Reported test results are tied to commands actually run; environment-limited integration checks are called out rather than represented as passing.
+Code0, the AI coding assistant integrated into VS Code, was used throughout the development of PulseOps as a development and debugging assistant.
+
+It supported implementation, code analysis, troubleshooting, testing, and deployment configuration. AI-generated suggestions were reviewed, modified where necessary, and verified through local testing and live application workflows.
+
+### Key Code0-Assisted Activities
+
+**1. Backend Architecture and REST API Development**
+- Assisted in structuring the Express.js backend into modular components.
+- Helped implement authentication, monitor management, and incident-related API endpoints.
+- Supported request validation, middleware, and centralized error handling.
+- Verified through API testing and authenticated application workflows.
+
+**2. Frontend Development and API Integration**
+- Assisted in developing the React dashboard and application pages.
+- Helped integrate frontend components with backend REST APIs using Axios.
+- Supported authentication state handling, monitor management, and dashboard data presentation.
+- Verified by testing registration, login, and authenticated dashboard operations.
+
+**3. Monitoring Scheduler and Health-Check Engine**
+- Assisted in implementing scheduled health checks for registered monitors.
+- Helped with monitoring policies, request validation, response-time tracking, and health-check persistence.
+- Supported debugging of monitoring-related logic.
+- Verified through automated tests and monitor health-check history.
+
+**4. Automated Incident Lifecycle Management**
+- Assisted in implementing incident creation and resolution logic.
+- Helped establish the consecutive-failure and recovery rules.
+- Supported handling of repeated failures and successful recovery scenarios.
+- Independently verified by triggering monitor failures and restoring the expected HTTP response.
+
+**5. Testing, Debugging, and Deployment**
+- Assisted in identifying and resolving frontend/backend integration issues.
+- Supported test execution, code checks, and production deployment configuration.
+- Helped troubleshoot deployment environment variables and cross-origin resource sharing (CORS).
+- Verified through passing test suites, frontend production build, and live application testing.
+
+### Independent Verification
+
+The final implementation was independently checked through:
+- Backend syntax and validation checks.
+- Unit and integration tests.
+- Frontend production build.
+- Authentication and monitor-management workflows.
+- Incident creation and recovery scenarios.
+- Live frontend-to-backend communication after deployment.
+
+**Development approach:** Code0 was used as an assistance tool, not as a replacement for understanding or verification. Implementation decisions, debugging, testing, and final validation were reviewed during development.
