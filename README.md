@@ -45,7 +45,7 @@ Integration tests use a dedicated database named `pulseops_test`. Set `MONGODB_T
 - `GET /api/monitors/:id` and `PATCH /api/monitors/:id` — inspect or edit an owned monitor.
 - `DELETE /api/monitors/:id`, `POST /api/monitors/:id/pause`, and `POST /api/monitors/:id/resume` — manage an owned monitor.
 
-Monitor creation takes provider (`render`, `vercel`, `railway`, `other`) and tier (`free`, `paid`). The server saves a policy snapshot: 300 seconds for free and 60 seconds for paid, with a 10-second timeout setting. `intervalSeconds` is not accepted from clients. API and website monitors currently use GET only; no HTTP checks run yet.
+Monitor creation takes provider (`render`, `vercel`, `railway`, `other`) and tier (`free`, `paid`). The server saves a policy snapshot: 300 seconds for free and 60 seconds for paid, with a 10-second timeout setting. `intervalSeconds` is not accepted from clients. API and website monitors use GET checks.
 
 ## Monitoring engine
 
@@ -71,4 +71,14 @@ Authenticated incident endpoints are `GET /api/incidents?status=OPEN|RESOLVED&mo
 
 ## Current milestone
 
-Phase 1 provides the Express foundation and health route. Phase 2 adds authentication, owner-scoped monitor CRUD, provider/tier policy snapshots, and URL validation. Phase 3 adds the monitoring scheduler, pinned GET health checks, persisted check history, and the owner-scoped history endpoint. Phase 4 adds automatic incident lifecycle tracking and owner-scoped incident APIs. The frontend, rate limiting, API credentials encryption, and advanced response validation remain deferred.
+Phase 1 provides the Express foundation and health route. Phase 2 adds authentication, owner-scoped monitor CRUD, provider/tier policy snapshots, and URL validation. Phase 3 adds the monitoring scheduler, pinned GET health checks, persisted check history, and the owner-scoped history endpoint. Phase 4 adds automatic incident lifecycle tracking and owner-scoped incident APIs. Phase 5 adds the React/Vite landing page, authenticated dashboard, monitor and incident views, Recharts response-time visualization, and five-second frontend polling. Rate limiting, API credentials, notifications and advanced response validation remain future enhancements.
+
+## Deployment guide
+
+For a demonstration deployment, host the backend on an always-running Render web service and the client on Vercel. Use MongoDB Atlas for the database. Render should use `server` as its root directory and run the backend start command, while Vercel should use `client` as the root directory and run `npm run build`. Set Vercel `VITE_API_URL` to the deployed backend origin plus `/api`, and set backend `CORS_ORIGIN` to the exact Vercel origin.
+
+The scheduler is process-local. Run one continuously running backend instance for the demonstration; multiple backend instances require a deliberate scheduler ownership strategy before production scale-out.
+
+## AI-assisted development
+
+PulseOps was developed with AI assistance for incremental implementation, code inspection, test execution, security review and documentation. Reported test results are tied to commands actually run; environment-limited integration checks are called out rather than represented as passing.

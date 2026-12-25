@@ -66,7 +66,7 @@ The following controls are required across the project:
 - **Data retention:** define and apply a check-history retention period and report its effect on uptime analytics.
 - **Hosting:** the scheduler requires an always-running backend process. Free hosts may sleep or restart and cause checks to be delayed; a continuously running small instance is the practical demo option.
 
-### Implemented by the end of Phase 3
+### Implemented by the end of Phase 5
 
 - Helmet security headers and a configured CORS origin.
 - Zod validation for `NODE_ENV`, `PORT`, `CORS_ORIGIN`, optional `MONGODB_URI`, and required `JWT_SECRET` (at least 32 characters).
@@ -81,7 +81,17 @@ The following controls are required across the project:
 - Five-second scheduler polling with atomic expiring leases, bounded concurrency, and active/non-paused/due filtering.
 - Bounded HTTP GET checks (10-second maximum timeout and 64 KiB response ceiling), fixed safe error records, and a configurable 3-second DEGRADED threshold.
 - HealthCheck persistence and monitor result updates in a short post-request transaction with lease-token verification; 30-day default TTL retention and an owner-scoped history endpoint.
+- Incident persistence with a partial unique open-incident index, automatic two-failure opening and two-success resolution, safe failure details, owner-scoped incident APIs, and monitor deletion cleanup.
+- A Vite/React client with centralized Axios integration, JWT-protected routes, warm editorial landing and workspace layouts, real monitor/check/incident views, Recharts response-time history, and five-second polling that pauses while the tab is hidden.
 
 ### Still planned or limited after Phase 3
 
-Authentication and general API rate limiting remain outstanding. API credentials are not collected in the current GET-only release. Health checks do not retry requests; failures are recorded after one bounded attempt. Analytics and the frontend remain deferred; incident notifications are not included. The scheduler requires a continuously running backend process, and transaction-backed result persistence requires MongoDB replica-set or sharded transaction support. TTL retention is eventual rather than an exact deletion deadline.
+Authentication and general API rate limiting remain outstanding. API credentials are not collected in the current GET-only release. Health checks do not retry requests; failures are recorded after one bounded attempt. Incident notifications and advanced analytics remain deferred. The scheduler requires a continuously running backend process, and transaction-backed result persistence requires MongoDB replica-set or sharded transaction support. TTL retention is eventual rather than an exact deletion deadline. The frontend polling interval is five seconds and is not a substitute for multi-instance scheduler coordination.
+
+## Frontend architecture
+
+The client is a Vite React single-page application. `src/api.js` is the centralized Axios client and attaches the stored JWT, maps safe backend error messages, and clears the session on a 401 response. `src/hooks/usePollingResource.js` provides guarded five-second polling with visibility pausing, interval cleanup, in-flight request protection and stale-response checks. Public pages are in `src/pages/Public.jsx`; authenticated workspace pages are in `src/pages/AppPages.jsx`; the warm beige/dark navigation visual system is in `src/styles.css`. Dashboard counts are derived from monitor and incident APIs rather than fabricated.
+
+## Deployment notes
+
+Use MongoDB Atlas, one continuously running Render backend instance, and a Vercel client build rooted at `client/`. Configure `VITE_API_URL` on Vercel and exact `CORS_ORIGIN` plus `MONGODB_URI` and `JWT_SECRET` on Render. React Router fallback behavior must be enabled by the frontend host for direct `/app` refreshes. Do not run multiple scheduler-bearing backend instances without a deployment-level ownership plan.
