@@ -5,11 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "node src/server.js",
-    "check": "node --check src/app.js && node --check src/server.js && node --check src/config/env.js && node --check src/config/database.js && node --check src/middleware/errorHandler.js && node --check src/middleware/authenticate.js && node --check src/models/User.js && node --check src/models/Monitor.js && node --check src/controllers/authController.js && node --check src/controllers/monitorController.js && node --check src/routes/authRoutes.js && node --check src/routes/monitorRoutes.js && node --check src/services/authService.js && node --check src/services/monitoringPolicy.js && node --check src/services/monitorService.js && node --check src/validators/authValidator.js && node --check src/validators/monitorValidator.js && node --check src/utils/httpError.js && node --check src/utils/urlSafety.js",
-    "test": "node --test test/authMonitor.integration.test.js test/monitoringPolicy.test.js test/urlSafety.test.js",
-    "test:integration": "node --test test/authMonitor.integration.test.js"
+    "check": "node --check src/app.js && node --check src/server.js && node --check src/config/env.js && node --check src/config/database.js && node --check src/middleware/errorHandler.js && node --check src/middleware/authenticate.js && node --check src/models/User.js && node --check src/models/Monitor.js && node --check src/models/HealthCheck.js && node --check src/controllers/authController.js && node --check src/controllers/monitorController.js && node --check src/routes/authRoutes.js && node --check src/routes/monitorRoutes.js && node --check src/services/authService.js && node --check src/services/healthCheckService.js && node --check src/services/monitoringPolicy.js && node --check src/services/monitorService.js && node --check src/jobs/monitorScheduler.js && node --check src/validators/authValidator.js && node --check src/validators/monitorValidator.js && node --check src/validators/healthCheckValidator.js && node --check src/utils/httpError.js && node --check src/utils/urlSafety.js",
+    "test": "node --test test/authMonitor.integration.test.js test/healthCheckService.test.js test/monitorScheduler.test.js test/monitoringPolicy.test.js test/urlSafety.test.js",
+    "test:integration": "node --test --test-concurrency=1 test/authMonitor.integration.test.js test/monitoring.integration.test.js"
   },
   "dependencies": {
+    "axios": "^1.23.0",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
@@ -17,6 +18,7 @@
     "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.13.6",
+    "node-cron": "^4.6.2",
     "zod": "^4.6.7"
   }
 }

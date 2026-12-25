@@ -19,7 +19,7 @@ function isUnsafeIpv4(address) {
     || (a === 100 && b >= 64 && b <= 127)
     || (a === 169 && b === 254)
     || (a === 172 && b >= 16 && b <= 31)
-    || (a === 192 && (b === 168 || (b === 0 && c === 0) || (b === 0 && c === 2)))
+    || (a === 192 && (b === 168 || b === 0 || (b === 88 && c === 99)))
     || (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100)))
     || (a === 203 && b === 0 && c === 113)
     || a === 255;
@@ -69,7 +69,7 @@ function isUnsafeAddress(address) {
   return true;
 }
 
-export async function validateMonitorUrl(input, resolve = dnsLookup) {
+export async function resolveSafeMonitorTarget(input, resolve = dnsLookup) {
   let url;
   try {
     url = new URL(input);
@@ -95,5 +95,14 @@ export async function validateMonitorUrl(input, resolve = dnsLookup) {
     throw new HttpError(422, 'UNSAFE_URL', 'The monitor URL must resolve only to public addresses.');
   }
 
-  return url.toString();
+  return Object.freeze({
+    url: url.toString(),
+    hostname,
+    addresses: Object.freeze(addresses.map(({ address, family }) => Object.freeze({ address, family }))),
+  });
+}
+
+export async function validateMonitorUrl(input, resolve = dnsLookup) {
+  const target = await resolveSafeMonitorTarget(input, resolve);
+  return target.url;
 }

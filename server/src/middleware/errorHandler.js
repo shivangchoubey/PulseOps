@@ -17,7 +17,7 @@ export function errorHandler(error, req, res, _next) {
     statusCode = 400;
     code = 'INVALID_REQUEST';
     message = 'Request data is invalid.';
-  } else if (error.code === 11000) {
+  } else if (error.code === 11000 && error.keyPattern?.email) {
     statusCode = 409;
     code = 'CONFLICT';
     message = 'A record with these details already exists.';

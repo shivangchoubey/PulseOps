@@ -2,12 +2,14 @@ import {
   createMonitor,
   deleteMonitor,
   getMonitor,
+  getMonitorCheckHistory,
   listMonitors,
   pauseMonitor,
   resumeMonitor,
   updateMonitor,
 } from '../services/monitorService.js';
 import { createMonitorSchema, monitorIdSchema, updateMonitorSchema } from '../validators/monitorValidator.js';
+import { healthCheckHistoryQuerySchema } from '../validators/healthCheckValidator.js';
 
 export const monitorController = {
   list: async (req, res) => res.status(200).json({ monitors: await listMonitors(req.userId) }),
@@ -19,6 +21,12 @@ export const monitorController = {
   get: async (req, res) => {
     const monitorId = monitorIdSchema.parse(req.params.id);
     res.status(200).json({ monitor: await getMonitor(req.userId, monitorId) });
+  },
+  checks: async (req, res) => {
+    const monitorId = monitorIdSchema.parse(req.params.id);
+    const query = healthCheckHistoryQuerySchema.parse(req.query);
+    const healthChecks = await getMonitorCheckHistory(req.userId, monitorId, query);
+    res.status(200).json({ healthChecks });
   },
   update: async (req, res) => {
     const monitorId = monitorIdSchema.parse(req.params.id);

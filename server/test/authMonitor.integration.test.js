@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
+import { randomUUID } from 'node:crypto';
 import dotenv from 'dotenv';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import test from 'node:test';
 import { createApp } from '../src/app.js';
 import { authenticate } from '../src/middleware/authenticate.js';
+import { HealthCheck } from '../src/models/HealthCheck.js';
 import { Monitor } from '../src/models/Monitor.js';
 import { User } from '../src/models/User.js';
 import { loginSchema, registerSchema } from '../src/validators/authValidator.js';
@@ -170,10 +172,9 @@ test('protected monitor routes reject requests without a token before database a
 test('authentication and owner-scoped monitor CRUD integration', {
   skip: !runDatabaseIntegration
     ? 'Run with npm run test:integration to enable database integration'
-    : !testUriDiagnostic.present
-      ? 'MONGODB_TEST_URI is not configured'
-      : false,
+    : false,
 }, async () => {
+  assert.equal(testUriDiagnostic.present, true, 'MONGODB_TEST_URI must be configured for integration tests');
   assert.equal(testUriDiagnostic.syntacticallyValid, true, 'MONGODB_TEST_URI must be a syntactically valid MongoDB URI');
   assert.equal(testUriDiagnostic.databaseNameIsPulseopsTest, true, 'MONGODB_TEST_URI must target the isolated pulseops_test database');
 
@@ -192,13 +193,16 @@ test('authentication and owner-scoped monitor CRUD integration', {
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
   const request = (path, options = {}) => fetch(`${baseUrl}${path}`, options);
   try {
-    const suffix = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    const suffix = randomUUID();
     const firstEmail = `pulse-${suffix}@example.test`;
     const secondEmail = `other-${suffix}@example.test`;
-    const register = (email) => request('/api/auth/register', {
-      method: 'POST',
-      ...jsonRequestOptions({ name: 'Pulse Test', email, password: 'test-password-123' }),
-    });
+    const register = (email) => {
+      const body = { name: 'Pulse Test', email, password: 'test-password-123' };
+      return request('/api/auth/register', {
+        method: 'POST',
+        ...jsonRequestOptions(body),
+      });
+    };
 
     const firstRegistration = await register(firstEmail);
     const firstRegistrationBody = await firstRegistration.json();
@@ -267,6 +271,21 @@ test('authentication and owner-scoped monitor CRUD integration', {
     const listResponse = await request('/api/monitors', { headers: auth });
     assert.equal(listResponse.status, 200);
     assert.equal((await listResponse.json()).monitors.length, 2);
+
+    const historyRecord = await HealthCheck.create({
+      monitorId: free.id,
+      userId: firstAccount.user.id,
+      checkedAt: new Date(),
+      outcome: 'success',
+      status: 'UP',
+      responseTimeMs: 125,
+      statusCode: 200,
+      expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    });
+    const historyResponse = await request(`/api/monitors/${free.id}/checks?limit=10`, { headers: auth });
+    assert.equal(historyResponse.status, 200);
+    assert.equal((await historyResponse.json()).healthChecks[0]._id, historyRecord.id);
+    assert.equal((await request(`/api/monitors/${free.id}/checks`, { headers: otherAuth })).status, 404);
     const intervalOverrideResponse = await request('/api/monitors', {
       method: 'POST',
       ...jsonRequestOptions({ name: 'not allowed', url: 'http://93.184.216.34', type: 'website', provider: 'other', tier: 'free', intervalSeconds: 1 }, auth),
@@ -289,8 +308,12 @@ test('authentication and owner-scoped monitor CRUD integration', {
     assert.equal((await request(`/api/monitors/${paid.id}`, { method: 'DELETE', headers: otherAuth })).status, 404);
     assert.equal((await request(`/api/monitors/${paid.id}`, { method: 'DELETE', headers: auth })).status, 204);
     assert.equal((await request(`/api/monitors/${paid.id}`, { headers: auth })).status, 404);
+
+    assert.equal((await request(`/api/monitors/${free.id}`, { method: 'DELETE', headers: auth })).status, 204);
+    assert.equal(await HealthCheck.countDocuments({ monitorId: free.id }), 0);
   } finally {
     if (createdUserIds.length) {
+      await HealthCheck.deleteMany({ userId: { $in: createdUserIds } });
       await Monitor.deleteMany({ userId: { $in: createdUserIds } });
       await User.deleteMany({ _id: { $in: createdUserIds } });
     }

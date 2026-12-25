@@ -17,6 +17,7 @@ const monitorSchema = new mongoose.Schema(
     policy: {
       intervalSeconds: { type: Number, required: true },
       timeoutMs: { type: Number, required: true },
+      degradedThresholdMs: { type: Number, required: true },
       policyVersion: { type: String, required: true },
     },
     status: { type: String, enum: ['UNKNOWN', 'UP', 'DOWN', 'DEGRADED', 'PAUSED'], default: 'UNKNOWN' },
@@ -27,11 +28,13 @@ const monitorSchema = new mongoose.Schema(
     nextCheckAt: { type: Date, default: Date.now },
     lastStatusCode: { type: Number, min: 100, max: 599, default: null },
     lastResponseTimeMs: { type: Number, min: 0, default: null },
+    checkLeaseToken: { type: String, default: null, select: false },
+    leaseExpiresAt: { type: Date, default: null, select: false },
   },
-  { timestamps: true, versionKey: false },
+  { timestamps: true, versionKey: false, toJSON: { virtuals: true } },
 );
 
 monitorSchema.index({ userId: 1, createdAt: -1 });
-monitorSchema.index({ isActive: 1, nextCheckAt: 1 });
+monitorSchema.index({ isActive: 1, nextCheckAt: 1, leaseExpiresAt: 1 });
 
 export const Monitor = mongoose.models.Monitor || mongoose.model('Monitor', monitorSchema);

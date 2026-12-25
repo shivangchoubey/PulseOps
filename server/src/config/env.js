@@ -9,6 +9,7 @@ const envSchema = z.object({
   CORS_ORIGIN: z.string().url().default('http://localhost:5173'),
   MONGODB_URI: z.string().trim().min(1).optional(),
   JWT_SECRET: z.string().min(32),
+  HEALTH_CHECK_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
 });
 
 export function loadEnv(source = process.env) {

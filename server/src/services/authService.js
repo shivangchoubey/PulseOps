@@ -34,8 +34,10 @@ export async function registerUser(input, config) {
     });
     return { token: createToken(user, config.JWT_SECRET), user: publicUser(user) };
   } catch (error) {
-    if (error.code === 11000) {
-      throw new HttpError(409, 'EMAIL_ALREADY_REGISTERED', 'An account with this email already exists.');
+    if (error?.code === 11000) {
+      if (error.keyPattern?.email) {
+        throw new HttpError(409, 'EMAIL_ALREADY_REGISTERED', 'An account with this email already exists.');
+      }
     }
     throw error;
   }

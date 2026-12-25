@@ -2,9 +2,11 @@ import { createServer } from 'node:http';
 import { createApp } from './app.js';
 import { connectDatabase, disconnectDatabase } from './config/database.js';
 import { loadEnv } from './config/env.js';
+import { startMonitoringScheduler } from './jobs/monitorScheduler.js';
 
 async function startServer() {
   let server;
+  let scheduler;
   let shuttingDown = false;
 
   try {
@@ -29,11 +31,21 @@ async function startServer() {
     });
 
     console.info(`PulseOps API listening on port ${config.PORT}.`);
+    if (config.MONGODB_URI) {
+      scheduler = startMonitoringScheduler({ retentionDays: config.HEALTH_CHECK_RETENTION_DAYS });
+      console.info('Monitoring scheduler started.');
+    }
 
-    const shutdown = (signal) => {
+    const shutdown = async (signal) => {
       if (shuttingDown) return;
       shuttingDown = true;
       console.info(`Received ${signal}; shutting down.`);
+
+      try {
+        await scheduler?.stop();
+      } catch {
+        console.error('Monitoring scheduler did not stop cleanly.');
+      }
 
       server.close(async (error) => {
         try {

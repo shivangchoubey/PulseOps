@@ -33,10 +33,10 @@ The four primary Mongoose models are planned as follows:
 
 - **User** — normalized unique email, bcrypt password hash, and timestamps. Password hashes are never serialized.
 - **Monitor** — owner `userId`, name, URL, website/API type, provider, tier, GET method for the initial release, expected status codes, computed policy snapshot, active/current state, consecutive result counters, last-check data, next due time, and lease expiry. Index owner plus creation time and active plus next-check time.
-- **HealthCheck** — monitor and owner references, check time, success, HTTP status, response time, safe error category/message, and attempt count. Index monitor plus descending check time and owner plus descending check time.
+- **HealthCheck** — monitor and owner references, check time, success/failure outcome, resulting monitor status, HTTP status, response time, safe error category/message, and expiration time. Index monitor plus descending check time and owner plus descending check time. A TTL index on `expiresAt` removes expired rows eventually.
 - **Incident** — monitor and owner references, open/resolved state, start and resolution times, failure/success timestamps, and acknowledgement fields. Index owner plus status plus start time; enforce at most one open incident per monitor with a partial unique index.
 
-References link checks and incidents to their monitor and owner. Every user-facing query must include the authenticated owner ID, including lookups by record ID. A chosen detail-history retention period (initial proposal: 30 days) can use a TTL index on `HealthCheck.checkedAt`; TTL removal is eventual, and the period should remain configurable.
+References link checks and incidents to their monitor and owner. Every user-facing query must include the authenticated owner ID, including lookups by record ID. Health-check history defaults to 30 days and is controlled by `HEALTH_CHECK_RETENTION_DAYS` (1–365). The service writes `expiresAt`; MongoDB TTL removal is eventual, so records can remain visible for a short period past expiry. Deleting a monitor removes its check records in a short transaction.
 
 ## Deployment-aware monitoring policy
 
@@ -46,11 +46,13 @@ Keep provider-specific overrides possible, even if Render, Vercel, Railway, and 
 
 ## Check and incident lifecycle
 
-The future scheduler runs in the continuously running backend process, independent of the browser. It selects active monitors due for a check and atomically claims each monitor with a short lease so a slow or overlapping scheduler tick cannot run the same monitor concurrently. Work should be bounded by HTTP timeouts and a small retry limit. A crashed process leaves a lease that expires.
+The scheduler is part of the continuously running backend process and is independent of the browser. It polls every five seconds, claims only active, non-paused monitors whose `nextCheckAt` is due, and uses an atomic `findOneAndUpdate` lease claim. The lease lasts 30 seconds; a crashed process leaves a lease that expires. In-process check concurrency is capped at five and node-cron prevents overlapping scheduler ticks. The saved provider/tier policy still sets the monitor cadence to 300 seconds for free or 60 seconds for paid.
 
-The future `HealthCheckService` performs the initial GET request, validates the returned HTTP status against the monitor’s configured expected status codes, records elapsed time and a sanitized outcome, and updates monitor state. A successful but slow response can be `DEGRADED`; it is still a success and does not increment the failure streak. A failed request or unexpected status is a failure. Two consecutive failures open an incident; two consecutive successful checks resolve it. `UNKNOWN` is the initial state, and paused monitors use `PAUSED`. A concrete latency threshold for `DEGRADED` is a policy setting to define when the check service is implemented.
+`HealthCheckService` re-resolves the host immediately before each outbound GET, validates every DNS address, and pins Node's HTTP/HTTPS agent lookup to those validated answers. It retains the hostname for Host and TLS SNI, sets Axios `proxy: false`, disables redirects, bounds the response to 64 KiB, and uses the monitor policy timeout capped at 10 seconds. Expected status codes count as success. A successful response at or above the policy's configurable 3-second `degradedThresholdMs` sets status to `DEGRADED` but remains a success; a request failure or unexpected status is a failure. Errors stored in history use fixed safe categories and messages without upstream response text, headers, credentials, or raw exception details.
 
-The scheduler coordinates due work, `HealthCheckService` records each check, and `IncidentService` applies the failure/recovery transitions. GET is the only executed method in the first monitoring phase. POST, PUT, and PATCH can be added after GET monitoring works; DELETE is not a monitoring method. Advanced JSON-path response validation is deferred.
+The HTTP request finishes before MongoDB session creation. A short transaction then verifies the current lease token, writes the HealthCheck row, updates monitor status/counters/last-result/next-check data, and clears the lease. A stale token cannot persist or overwrite a later check. If a monitor was paused while a request was in flight, the result is recorded and the lease is cleared, while `PAUSED` state is preserved. Health history is owner-scoped through `GET /api/monitors/:id/checks`, bounded to 1–100 records, and retained for 30 days by default (`HEALTH_CHECK_RETENTION_DAYS`, 1–365); MongoDB TTL cleanup is eventual.
+
+The scheduler coordinates due work and `HealthCheckService` records each check. Incident automation remains deferred: when implemented, `IncidentService` will open after two consecutive failures and resolve after two consecutive successes. GET is the only executed method; POST, PUT, and PATCH can follow once the GET engine is stable. DELETE is not a monitoring method. Advanced JSON-path response validation is deferred.
 
 ## Security and reliability requirements
 
@@ -64,7 +66,7 @@ The following controls are required across the project:
 - **Data retention:** define and apply a check-history retention period and report its effect on uptime analytics.
 - **Hosting:** the scheduler requires an always-running backend process. Free hosts may sleep or restart and cause checks to be delayed; a continuously running small instance is the practical demo option.
 
-### Implemented by the end of Phase 2
+### Implemented by the end of Phase 3
 
 - Helmet security headers and a configured CORS origin.
 - Zod validation for `NODE_ENV`, `PORT`, `CORS_ORIGIN`, optional `MONGODB_URI`, and required `JWT_SECRET` (at least 32 characters).
@@ -75,7 +77,11 @@ The following controls are required across the project:
 - Zod request validation, duplicate-email conflict handling, and generic invalid-credential errors.
 - URL input checks for HTTP/HTTPS, no URL credentials, local names, private/loopback/link-local/reserved IPs and common cloud metadata targets. DNS results are checked and a mixed public/private answer is rejected.
 - Provider/tier policy snapshot generation; API clients cannot set monitoring intervals.
+- Runtime DNS revalidation and connection-level IP pinning with IPv4/IPv6 support, original Host/SNI, `proxy: false`, and no redirects.
+- Five-second scheduler polling with atomic expiring leases, bounded concurrency, and active/non-paused/due filtering.
+- Bounded HTTP GET checks (10-second maximum timeout and 64 KiB response ceiling), fixed safe error records, and a configurable 3-second DEGRADED threshold.
+- HealthCheck persistence and monitor result updates in a short post-request transaction with lease-token verification; 30-day default TTL retention and an owner-scoped history endpoint.
 
-### Still planned or limited after Phase 2
+### Still planned or limited after Phase 3
 
-Authentication rate limiting, general API rate limiting, API credential encryption (credentials are not collected in Phase 2), atomic scheduler leases, bounded request retries, redirect target validation, address pinning against DNS rebinding, monitoring-data retention cleanup, HealthCheck and Incident models, the scheduler, HTTP health-check execution, incident lifecycle, analytics, and the frontend are not implemented yet. URL DNS checks happen on monitor create/update only; because no check executor exists, runtime DNS pinning and redirect enforcement must be added before making outbound requests. The server does not yet perform health checks against user targets.
+Authentication and general API rate limiting remain outstanding. API credentials are not collected in the current GET-only release. Health checks do not retry requests; failures are recorded after one bounded attempt. Incident lifecycle automation, analytics, and the frontend remain deferred. The scheduler requires a continuously running backend process, and transaction-backed result persistence requires MongoDB replica-set or sharded transaction support. TTL retention is eventual rather than an exact deletion deadline.

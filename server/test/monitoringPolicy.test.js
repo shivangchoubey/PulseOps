@@ -7,11 +7,13 @@ test('free and paid tiers produce centralized policy snapshots', () => {
   assert.deepEqual(getMonitoringPolicy('render', 'free'), {
     intervalSeconds: 300,
     timeoutMs: 10_000,
+    degradedThresholdMs: 3_000,
     policyVersion: '1.0.0',
   });
   assert.deepEqual(getMonitoringPolicy('vercel', 'paid'), {
     intervalSeconds: 60,
     timeoutMs: 10_000,
+    degradedThresholdMs: 3_000,
     policyVersion: '1.0.0',
   });
 });

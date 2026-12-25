@@ -7,6 +7,7 @@ export function monitorRoutes(config) {
   router.use(authenticate(config));
   router.get('/', monitorController.list);
   router.post('/', monitorController.create);
+  router.get('/:id/checks', monitorController.checks);
   router.get('/:id', monitorController.get);
   router.patch('/:id', monitorController.update);
   router.delete('/:id', monitorController.remove);
